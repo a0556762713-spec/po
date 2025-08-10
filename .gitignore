@@ -1,0 +1,23 @@
+<?php
+function getDownloadLinkFromApi(string $youtubeUrl): ?string {
+    if (!filter_var($youtubeUrl, FILTER_VALIDATE_URL) || !preg_match('/(youtube\.com|youtu\.be)/', $youtubeUrl)) { return null; }
+    $apiUrl = 'https://co.wuk.sh/api/json';
+    $postData = json_encode(['url' => trim($youtubeUrl), 'vQuality' => '720', 'aFormat' => 'mp3', 'isAudioOnly' => true]);
+    $ch = curl_init($apiUrl);
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true); curl_setopt($ch, CURLOPT_POST, true); curl_setopt($ch, CURLOPT_POSTFIELDS, $postData);
+    curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json', 'Accept: application/json', 'Content-Length: ' . strlen($postData)]);
+    $response = curl_exec($ch); $error = curl_error($ch); curl_close($ch);
+    if ($error) { return null; }
+    $data = json_decode($response, true);
+    if (isset($data['status']) && $data['status'] === 'stream' && isset($data['url'])) { return $data['url']; }
+    return null;
+}
+if (isset($_POST['youtube_url']) && !empty(trim($_POST['youtube_url']))) {
+    $urlToDownload = trim($_POST['youtube_url']);
+    $downloadLink = getDownloadLinkFromApi($urlToDownload);
+    if ($downloadLink) { header('Location: ' . $downloadLink); exit(); } 
+    else { $errorMessage = "לא ניתן היה לעבד את הקישור. אנא נסה קישור אחר או נסה שוב מאוחר יותר."; }
+}
+?>
+<!DOCTYPE html>
+<html lang="he" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>הורדת אודיו מיוטיוב</title><style>body{font-family:Arial,sans-serif;max-width:700px;margin:20px auto;padding:15px;border:1px solid #ccc;border-radius:8px;}h1,p{text-align:center;}form{display:flex;gap:10px;margin-bottom:20px;}input[type="text"]{flex-grow:1;padding:12px;border:1px solid #ddd;border-radius:5px;text-align:left;direction:ltr;}button{padding:12px 20px;background-color:#c00;color:white;border:none;border-radius:5px;cursor:pointer;font-weight:bold;}.error{background-color:#ffebee;color:#c62828;padding:15px;border-radius:5px;text-align:center;}</style></head><body><h1>הורדת MP3 מיוטיוב</h1><p>הדבק קישור של סרטון מיוטיוב ולחץ על הכפתור. ההורדה תתחיל אוטומטית.</p><form method="POST" action=""><input type="text" name="youtube_url" placeholder="https://www.youtube.com/watch?v=..." required><button type="submit">הורד MP3</button></form><?php if(isset($errorMessage)){echo '<div class="error">'.htmlspecialchars($errorMessage).'</div>';}?></body></html>
